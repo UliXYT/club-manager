@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>CLUB 结单管理</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    }
+    body {
+      background: #f5f2eb;
+      color: #3e3a35;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+    .app {
+      width: 100%;
+      max-width: 700px;
+      background: #fffef9;
+      border-radius: 28px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.05);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    h1, h2, h3 {
+      color: #4a3f35;
+      font-weight: 600;
+    }
+    button, .btn {
+      background: #d9c8b2;
+      border: none;
+      border-radius: 20px;
+      padding: 10px 18px;
+      font-weight: 500;
+      color: #2e2922;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.95rem;
+    }
+    button:hover, .btn:hover {
+      background: #cdb89a;
+    }
+    .btn-primary {
+      background: #b39274;
+      color: white;
+    }
+    .btn-primary:hover {
+      background: #9c7c60;
+    }
+    select, input, textarea {
+      border: 1px solid #d9cdbc;
+      border-radius: 16px;
+      padding: 10px 14px;
+      background: white;
+      font-size: 0.95rem;
+      outline: none;
+      width: 100%;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 100px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid #e7dfd4;
+      text-align: left;
+    }
+    th {
+      background: #f7f3ec;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 16px;
+      border: 1px solid #e7dfd4;
+      max-height: 50vh;
+      overflow-y: auto;
+    }
+    .card {
+      background: #fcfaf6;
+      border-radius: 20px;
+      padding: 16px;
+      border: 1px solid #e7dfd4;
+    }
+    .flex-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .hidden {
+      display: none !important;
+    }
+    .badge {
+      background: #d9c8b2;
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+    }
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #b39274;
+    }
+    .nav-link {
+      cursor: pointer;
+      padding: 8px 12px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+    .nav-link.active {
+      background: #d9c8b2;
+      color: #2e2922;
+    }
+    .alert {
+      background: #fff3cd;
+      border-radius: 16px;
+      padding: 12px;
+      color: #856404;
+      font-size: 0.9rem;
+    }
+    hr {
+      border: 0.5px solid #e7dfd4;
+      margin: 12px 0;
+    }
+    @media (max-width: 480px) {
+      .app {
+        padding: 14px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- 首页：团列表 -->
+  <div id="homeView">
+    <h1>🏛️ CLUB 管理</h1>
+    <div id="clubList" class="card" style="display: flex; flex-direction: column; gap: 8px;">
+      <p>暂无团队，请新建或导入小票自动创建。</p>
+    </div>
+    <div class="flex-row">
+      <button id="newClubBtn" class="btn-primary">➕ 新建团队</button>
+      <button id="importDbBtn" class="btn">📥 导入数据库</button>
+      <button id="exportDbBtn" class="btn">📤 导出全部数据</button>
+    </div>
+    <div class="alert" style="font-size:0.8rem;">
+      💡 粘贴小票时若出现新团名，会自动创建团队。部署到HTTPS服务器后可安装为PWA（添加到桌面）。
+    </div>
+  </div>
+
+  <!-- 团管理视图 -->
+  <div id="clubView" class="hidden">
+    <div class="flex-row" style="justify-content: space-between;">
+      <button id="backHomeBtn" class="btn">← 团队列表</button>
+      <h2 id="clubTitle">匿名信·CLUB</h2>
+      <button id="clubMenuBtn" class="btn">⚙️</button>
+    </div>
+    <!-- 菜单 -->
+    <div id="clubMenu" class="card hidden">
+      <button id="renameClubBtn">✏️ 重命名团队</button>
+      <button id="deleteClubBtn" style="color:#b34a4a;">🗑️ 删除本团数据</button>
+      <button id="exportClubCsvBtn">📊 导出本团CSV</button>
+    </div>
+
+    <!-- 粘贴区 -->
+    <div class="card">
+      <div class="flex-row">
+        <label>📅 小票日期</label>
+        <input type="date" id="ticketDate" style="width: auto; flex:1;">
+      </div>
+      <textarea id="pasteArea" placeholder="在此粘贴小票文本..."></textarea>
+      <button id="parseBtn" class="btn-primary">🔍 解析并入库</button>
+      <div id="parseWarn" class="alert hidden" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- 标签切换 -->
+    <div class="flex-row" style="overflow-x: auto;">
+      <span class="nav-link active" data-tab="records">📋 记录</span>
+      <span class="nav-link" data-tab="stats">📈 统计</span>
+      <span class="nav-link" data-tab="payment">💰 打款</span>
+      <span class="nav-link" data-tab="export">📤 导出/分享</span>
+    </div>
+
+    <!-- 记录表格 -->
+    <div id="tabRecords" class="card">
+      <div class="flex-row" style="justify-content: space-between;">
+        <h3>📋 小票记录</h3>
+        <button id="addRowBtn" class="btn">➕ 手动添加</button>
+      </div>
+      <div class="table-wrap" id="recordsTableWrap"></div>
+    </div>
+
+    <!-- 统计视图 -->
+    <div id="tabStats" class="card hidden">
+      <div class="flex-row">
+        <label>从</label><input type="date" id="statsFrom" style="width:auto; flex:1;">
+        <label>到</label><input type="date" id="statsTo" style="width:auto; flex:1;">
+        <button id="refreshStatsBtn" class="btn-primary">刷新</button>
+      </div>
+      <div id="statsContent"></div>
+    </div>
+
+    <!-- 打款视图 -->
+    <div id="tabPayment" class="card hidden">
+      <div class="flex-row">
+        <label>筛选日期</label><input type="date" id="payDate" style="width:auto;">
+        <button id="refreshPayBtn">刷新</button>
+        <select id="payFilter" style="width:auto;">
+          <option value="all">全部</option>
+          <option value="unpaid">未打款</option>
+          <option value="paid">已打款</option>
+        </select>
+      </div>
+      <div id="paymentContent"></div>
+    </div>
+
+    <!-- 导出/分享视图 -->
+    <div id="tabExport" class="card hidden">
+      <h3>📤 导出与分享</h3>
+      <div class="flex-row">
+        <button id="exportCsvBtn">📄 导出当前记录CSV</button>
+        <button id="shareImageBtn">🖼️ 生成分享长图</button>
+        <button id="exportPersonCsvBtn">👤 导出个人对账单CSV</button>
+      </div>
+      <div id="personSelectArea" class="hidden" style="margin-top:12px;">
+        <label>选择人员</label>
+        <select id="personSelect" style="width:auto;"></select>
+        <button id="doExportPerson">导出</button>
+      </div>
+      <div id="sharePreview" class="hidden" style="margin-top:12px; background:white; padding:12px; border-radius:16px;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ---------- 存储键 ----------
+    const STORAGE_KEY = 'club_manager_data';
+    // 数据结构：{ clubs: { 团名: { records: [] } } }
+    let appData = { clubs: {} };
+    let currentClub = null;
+
+    // ---------- DOM 元素 ----------
+    const homeView = document.getElementById('homeView');
+    const clubView = document.getElementById('clubView');
+    const clubListDiv = document.getElementById('clubList');
+    const clubTitle = document.getElementById('clubTitle');
+    const ticketDate = document.getElementById('ticketDate');
+    const pasteArea = document.getElementById('pasteArea');
+    const parseWarn = document.getElementById('parseWarn');
+    const recordsTableWrap = document.getElementById('recordsTableWrap');
+    const tabLinks = document.querySelectorAll('.nav-link');
+    const tabs = {
+      records: document.getElementById('tabRecords'),
+      stats: document.getElementById('tabStats'),
+      payment: document.getElementById('tabPayment'),
+      export: document.getElementById('tabExport')
+    };
+
+    // 初始化日期
+    ticketDate.value = new Date().toISOString().split('T')[0];
+
+    // ---------- 工具函数 ----------
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+    function loadData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          appData = JSON.parse(saved);
+          if (!appData.clubs) appData.clubs = {};
+        } catch (e) { appData = { clubs: {} }; }
+      }
+    }
+    function getClubData(clubName) {
+      if (!appData.clubs[clubName]) {
+        appData.clubs[clubName] = { records: [] };
+      }
+      return appData.clubs[clubName];
+    }
+    function renderClubList() {
+      const clubNames = Object.keys(appData.clubs);
+      clubListDiv.innerHTML = '';
+      if (clubNames.length === 0) {
+        clubListDiv.innerHTML = '<p>暂无团队，请新建或粘贴小票自动创建。</p>';
+        return;
+      }
+      clubNames.forEach(name => {
+        const div = document.createElement('div');
+        div.className = 'flex-row';
+        div.style.justifyContent = 'space-between';
+        div.innerHTML = `<strong>${name}</strong> <button class="btn openClubBtn" data-club="${name}">进入</button>`;
+        clubListDiv.appendChild(div);
+      });
+      document.querySelectorAll('.openClubBtn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          openClub(e.target.dataset.club);
+        });
+      });
+    }
+
+    function openClub(name) {
+      currentClub = name;
+      clubTitle.textContent = name + '·CLUB';
+      homeView.classList.add('hidden');
+      clubView.classList.remove('hidden');
+      switchTab('records');
+      renderRecordsTable();
+      document.getElementById('clubMenu').classList.add('hidden');
+    }
+
+    function backHome() {
+      currentClub = null;
+      homeView.classList.remove('hidden');
+      clubView.classList.add('hidden');
+      renderClubList();
+    }
+
+    function switchTab(tabId) {
+      Object.keys(tabs).forEach(k => tabs[k].classList.add('hidden'));
+      tabs[tabId].classList.remove('hidden');
+      tabLinks.forEach(link => link.classList.remove('active'));
+      document.querySelector(`.nav-link[data-tab="${tabId}"]`).classList.add('active');
+      if (tabId === 'stats') refreshStats();
+      if (tabId === 'payment') refreshPayment();
+      if (tabId === 'export') prepareExportTab();
+    }
+
+    // ---------- 解析小票 ----------
+    function parseTickets(text, targetClubName) {
+      const records = [];
+      const warnings = [];
+      // 匹配整个小票块：从⚝𓈒𓏸𓇬开始到汇报完毕
+      const ticketRegex = /⚝𓈒𓏸𓇬([\s\S]*?)汇报完毕[\s\S]*?⚝/g;
+      let match;
+      const unmatchedTexts = [];
+      let lastIndex = 0;
+      while ((match = ticketRegex.exec(text)) !== null) {
+        const block = match[1];
+        // 提取团名：在开头⚝𓈒𓏸𓇬和•𝐂𝐋𝐔𝐁之间
+        const clubMatch = block.match(/([^•]+)•𝐂𝐋𝐔𝐁/);
+        const clubFromTicket = clubMatch ? clubMatch[1].trim() : targetClubName;
+        if (!clubFromTicket) {
+          warnings.push('无法识别团名，跳过一条小票');
+          continue;
+        }
+        // 提取字段
+        const getField = (label) => {
+          const regex = new RegExp(`${label}[：:]\\s*(.*)`, 'i');
+          const m = block.match(regex);
+          return m ? m[1].trim() : '';
+        };
+        const boss = getField('老板');
+        const paiddan = getField('派单');
+        const jiedai = getField('接待');
+        const peipei = getField('陪陪');
+        const type = getField('类型');
+        const beizhu = getField('备注');
+        const shichang = getField('时长');
+        const totalPrice = getField('总价');
+        const tuanchou = getField('团抽');
+        const paichou = getField('派抽');
+        const jiechou = getField('接抽');
+        const daoShou = getField('到手');
+
+        if (!boss || !peipei || !totalPrice) {
+          warnings.push(`小票信息不完整(老板/陪陪/总价缺失)，已跳过: ${block.substring(0,30)}...`);
+          continue;
+        }
+        records.push({
+          club: clubFromTicket,
+          date: ticketDate.value,
+          boss, paiddan, jiedai, peipei, type, beizhu, shichang,
+          totalPrice: parseFloat(totalPrice) || 0,
+          tuanchou: tuanchou ? parseFloat(tuanchou) : 0,
+          paichou: paichou ? parseFloat(paichou) : 0,
+          jiechou: jiechou ? parseFloat(jiechou) : 0,
+          daoShou: daoShou ? parseFloat(daoShou) : 0,
+          paid: false
+        });
+      }
+      // 收集未被识别的文本（非空且不是纯符号）
+      const cleanedText = text.replace(/⚝𓈒𓏸𓇬[\s\S]*?汇报完毕[\s\S]*?⚝/g, '');
+      const lines = cleanedText.split('\n').filter(line => line.trim().length > 5);
+      if (lines.length > 0) {
+        warnings.push('以下文本未被识别为小票：\n' + lines.join('\n'));
+      }
+      return { records, warnings, clubFromFirst: records.length>0 ? records[0].club : targetClubName };
+    }
+
+    function processPaste() {
+      const text = pasteArea.value.trim();
+      if (!text) return;
+      const targetClub = currentClub;
+      const { records, warnings, clubFromFirst } = parseTickets(text, targetClub);
+      
+      // 如果当前没有团且解析出了团名，则使用解析出的团名
+      let effectiveClub = targetClub;
+      if (!effectiveClub && clubFromFirst) {
+        effectiveClub = clubFromFirst;
+        if (!appData.clubs[effectiveClub]) {
+          appData.clubs[effectiveClub] = { records: [] };
+        }
+        openClub(effectiveClub);
+      }
+      if (!effectiveClub) {
+        alert('请先选择或创建一个团队。');
+        return;
+      }
+      const clubData = getClubData(effectiveClub);
+      clubData.records.push(...records);
+      saveData();
+      renderRecordsTable();
+      pasteArea.value = '';
+      if (warnings.length > 0) {
+        parseWarn.classList.remove('hidden');
+        parseWarn.innerText = warnings.join('\n');
+      } else {
+        parseWarn.classList.add('hidden');
+      }
+    }
+
+    // ---------- 记录表格 ----------
+    function renderRecordsTable() {
+      if (!currentClub) return;
+      const clubData = getClubData(currentClub);
+      const records = clubData.records;
+      let html = '<table><thead><tr>';
+      const headers = ['日期','老板','派单','接待','陪陪','类型','时长','总价','团抽','派抽','接抽','到手','打款','操作'];
+      headers.forEach(h => html += `<th>${h}</th>`);
+      html += '</tr></thead><tbody>';
+      records.forEach((r, idx) => {
+        html += `<tr data-idx="${idx}">
+          <td contenteditable="true" class="editable" data-field="date">${r.date||''}</td>
+          <td contenteditable="true" data-field="boss">${r.boss||''}</td>
+          <td contenteditable="true" data-field="paiddan">${r.paiddan||''}</td>
+          <td contenteditable="true" data-field="jiedai">${r.jiedai||''}</td>
+          <td contenteditable="true" data-field="peipei">${r.peipei||''}</td>
+          <td contenteditable="true" data-field="type">${r.type||''}</td>
+          <td contenteditable="true" data-field="shichang">${r.shichang||''}</td>
+          <td contenteditable="true" data-field="totalPrice">${r.totalPrice}</td>
+          <td contenteditable="true" data-field="tuanchou">${r.tuanchou}</td>
+          <td contenteditable="true" data-field="paichou">${r.paichou}</td>
+          <td contenteditable="true" data-field="jiechou">${r.jiechou}</td>
+          <td contenteditable="true" data-field="daoShou">${r.daoShou}</td>
+          <td><input type="checkbox" class="paidCheckbox" data-idx="${idx}" ${r.paid?'checked':''}></td>
+          <td><button class="btn deleteRowBtn" data-idx="${idx}">🗑️</button></td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      recordsTableWrap.innerHTML = html;
+      // 绑定事件
+      document.querySelectorAll('.paidCheckbox').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const idx = parseInt(e.target.dataset.idx);
+          clubData.records[idx].paid = e.target.checked;
+          saveData();
+        });
+      });
+      document.querySelectorAll('.deleteRowBtn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const idx = parseInt(e.target.dataset.idx);
+          clubData.records.splice(idx, 1);
+          saveData();
+          renderRecordsTable();
+        });
+      });
+      document.querySelectorAll('.editable').forEach(cell => {
+        cell.addEventListener('blur', (e) => {
+          const idx = parseInt(e.target.parentElement.dataset.idx);
+          const field = e.target.dataset.field;
+          let value = e.target.innerText.trim();
+          if (['totalPrice','tuanchou','paichou','jiechou','daoShou'].includes(field)) {
+            value = parseFloat(value) || 0;
+          }
+          clubData.records[idx][field] = value;
+          saveData();
+        });
+      });
+    }
+
+    // ---------- 统计 ----------
+    function refreshStats() {
+      if (!currentClub) return;
+      const from = document.getElementById('statsFrom').value;
+      const to = document.getElementById('statsTo').value;
+      const clubData = getClubData(currentClub);
+      let records = clubData.records;
+      if (from) records = records.filter(r => r.date >= from);
+      if (to) records = records.filter(r => r.date <= to);
+      
+      const bossMap = {}, peipeiMap = {}, jiedaiMap = {}, paiddanMap = {};
+      let totalFlow = 0, totalTuan = 0, totalPai = 0, totalJie = 0;
+      records.forEach(r => {
+        totalFlow += r.totalPrice;
+        totalTuan += r.tuanchou;
+        totalPai += r.paichou;
+        totalJie += r.jiechou;
+        // 老板
+        if (!bossMap[r.boss]) bossMap[r.boss] = { total:0, peipeis: new Set() };
+        bossMap[r.boss].total += r.totalPrice;
+        bossMap[r.boss].peipeis.add(r.peipei);
+        // 陪陪
+        if (!peipeiMap[r.peipei]) peipeiMap[r.peipei] = { total:0, count:0 };
+        peipeiMap[r.peipei].total += r.daoShou;
+        peipeiMap[r.peipei].count += 1;
+        // 接待
+        if (r.jiedai) {
+          if (!jiedaiMap[r.jiedai]) jiedaiMap[r.jiedai] = { total:0, count:0 };
+          jiedaiMap[r.jiedai].total += r.jiechou;
+          jiedaiMap[r.jiedai].count += 1;
+        }
+        // 派单
+        if (r.paiddan) {
+          if (!paiddanMap[r.paiddan]) paiddanMap[r.paiddan] = { total:0, count:0 };
+          paiddanMap[r.paiddan].total += r.paichou;
+          paiddanMap[r.paiddan].count += 1;
+        }
+      });
+      const sortByTotal = (a,b) => b[1].total - a[1].total;
+      const renderList = (map, title, unit='元') => {
+        let html = `<h4>${title}</h4><ul>`;
+        Object.entries(map).sort(sortByTotal).forEach(([name, data]) => {
+          html += `<li><span class="badge clickable-name" data-name="${name}">${name}</span>: ${data.total.toFixed(2)} ${unit} (${data.count||''}单)</li>`;
+        });
+        return html + '</ul>';
+      };
+      let html = `<p>总流水: ${totalFlow.toFixed(2)} 元 | 团抽: ${totalTuan.toFixed(2)} | 派抽: ${totalPai.toFixed(2)} | 接抽: ${totalJie.toFixed(2)}</p>`;
+      html += renderList(bossMap, '👑 老板消费排行');
+      html += renderList(peipeiMap, '🎮 陪陪到手排行');
+      html += renderList(jiedaiMap, '🎧 接待派抽排行');
+      html += renderList(paiddanMap, '📋 派单派抽排行');
+      document.getElementById('statsContent').innerHTML = html;
+      // 点击人名查看个人对账单
+      document.querySelectorAll('.clickable-name').forEach(el => {
+        el.addEventListener('click', (e) => {
+          const name = e.target.dataset.name;
+          showPersonDetail(name, records);
+        });
+      });
+    }
+
+    function showPersonDetail(name, sourceRecords) {
+      const records = sourceRecords || getClubData(currentClub).records;
+      const personRecords = records.filter(r => 
+        r.peipei === name || r.jiedai === name || r.paiddan === name || r.boss === name
+      );
+      let incomeTotal = 0;
+      let detailHtml = `<h4>👤 ${name} 对账单</h4><div class="table-wrap"><table><tr><th>日期</th><th>角色</th><th>类型</th><th>金额</th></tr>`;
+      personRecords.forEach(r => {
+        if (r.peipei === name) {
+          detailHtml += `<tr><td>${r.date}</td><td>陪陪</td><td>${r.type}</td><td>到手 ${r.daoShou}</td></tr>`;
+          incomeTotal += r.daoShou;
+        }
+        if (r.jiedai === name && r.jiechou > 0) {
+          detailHtml += `<tr><td>${r.date}</td><td>接待</td><td>接抽</td><td>${r.jiechou}</td></tr>`;
+          incomeTotal += r.jiechou;
+        }
+        if (r.paiddan === name && r.paichou > 0) {
+          detailHtml += `<tr><td>${r.date}</td><td>派单</td><td>派抽</td><td>${r.paichou}</td></tr>`;
+          incomeTotal += r.paichou;
+        }
+        if (r.boss === name) {
+          detailHtml += `<tr><td>${r.date}</td><td>老板</td><td>消费</td><td>总价 ${r.totalPrice}</td></tr>`;
+        }
+      });
+      detailHtml += `</table></div><p><strong>总收入合计: ${incomeTotal.toFixed(2)} 元</strong></p>`;
+      const existingDetail = document.getElementById('personDetailPanel');
+      if (existingDetail) existingDetail.remove();
+      const panel = document.createElement('div');
+      panel.id = 'personDetailPanel';
+      panel.className = 'card';
+      panel.innerHTML = detailHtml + '<button class="btn" onclick="this.parentElement.remove()">关闭</button>';
+      document.getElementById('statsContent').appendChild(panel);
+    }
+
+    // ---------- 打款 ----------
+    function refreshPayment() {
+      if (!currentClub) return;
+      const dateFilter = document.getElementById('payDate').value;
+      const statusFilter = document.getElementById('payFilter').value;
+      const clubData = getClubData(currentClub);
+      let records = clubData.records;
+      if (dateFilter) records = records.filter(r => r.date === dateFilter);
+      if (statusFilter === 'unpaid') records = records.filter(r => !r.paid);
+      if (statusFilter === 'paid') records = records.filter(r => r.paid);
+      
+      const personMap = {};
+      records.forEach(r => {
+        if (r.peipei) {
+          if (!personMap[r.peipei]) personMap[r.peipei] = { role:'陪陪', total:0, records:[] };
+          personMap[r.peipei].total += r.daoShou;
+          personMap[r.peipei].records.push(r);
+        }
+        if (r.jiedai && r.jiechou > 0) {
+          if (!personMap[r.jiedai]) personMap[r.jiedai] = { role:'接待', total:0, records:[] };
+          personMap[r.jiedai].total += r.jiechou;
+        }
+        if (r.paiddan && r.paichou > 0) {
+          if (!personMap[r.paiddan]) personMap[r.paiddan] = { role:'派单', total:0, records:[] };
+          personMap[r.paiddan].total += r.paichou;
+        }
+      });
+      let html = '';
+      Object.entries(personMap).forEach(([name, data]) => {
+        html += `<div><strong>${name}</strong> (${data.role}) 待付: ${data.total.toFixed(2)} 
+          <button class="btn markPersonPaid" data-name="${name}">✅ 标记全部已打款</button></div>`;
+      });
+      html += '<hr><div class="table-wrap"><table><tr><th>日期</th><th>陪陪/接待</th><th>金额</th><th>打款</th></tr>';
+      records.forEach((r, idx) => {
+        const payee = r.peipei || r.jiedai || '';
+        const amount = r.daoShou || r.jiechou || 0;
+        html += `<tr><td>${r.date}</td><td>${payee}</td><td>${amount}</td>
+          <td><input type="checkbox" class="payCheck" data-idx="${clubData.records.indexOf(r)}" ${r.paid?'checked':''}></td></tr>`;
+      });
+      html += '</table></div>';
+      document.getElementById('paymentContent').innerHTML = html;
+      document.querySelectorAll('.payCheck').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const idx = parseInt(e.target.dataset.idx);
+          clubData.records[idx].paid = e.target.checked;
+          saveData();
+        });
+      });
+      document.querySelectorAll('.markPersonPaid').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const name = e.target.dataset.name;
+          clubData.records.forEach(r => {
+            if (r.peipei === name || r.jiedai === name) r.paid = true;
+          });
+          saveData();
+          refreshPayment();
+        });
+      });
+    }
+
+    // ---------- 导出 ----------
+    function exportCSV(records, filename) {
+      const headers = ['日期','老板','派单','接待','陪陪','类型','时长','总价','团抽','派抽','接抽','到手','已打款'];
+      let csv = headers.join(',') + '\n';
+      records.forEach(r => {
+        csv += [r.date, r.boss, r.paiddan, r.jiedai, r.peipei, r.type, r.shichang, r.totalPrice, r.tuanchou, r.paichou, r.jiechou, r.daoShou, r.paid?'是':'否'].join(',') + '\n';
+      });
+      const blob = new Blob(['\uFEFF' + csv], {type: 'text/csv;charset=utf-8;'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+    }
+
+    function prepareExportTab() {
+      const personSelect = document.getElementById('personSelect');
+      personSelect.innerHTML = '';
+      const clubData = getClubData(currentClub);
+      const names = new Set();
+      clubData.records.forEach(r => {
+        if (r.peipei) names.add(r.peipei);
+        if (r.jiedai) names.add(r.jiedai);
+        if (r.paiddan) names.add(r.paiddan);
+      });
+      names.forEach(n => {
+        const opt = document.createElement('option');
+        opt.value = n;
+        opt.textContent = n;
+        personSelect.appendChild(opt);
+      });
+    }
+
+    // ---------- 事件绑定 ----------
+    document.getElementById('newClubBtn').addEventListener('click', () => {
+      const name = prompt('请输入新团队名称（如繁星）:');
+      if (name && name.trim()) {
+        const trimmed = name.trim();
+        if (!appData.clubs[trimmed]) appData.clubs[trimmed] = { records: [] };
+        saveData();
+        renderClubList();
+        openClub(trimmed);
+      }
+    });
+    document.getElementById('backHomeBtn').addEventListener('click', backHome);
+    document.getElementById('parseBtn').addEventListener('click', processPaste);
+    document.getElementById('addRowBtn').addEventListener('click', () => {
+      const clubData = getClubData(currentClub);
+      clubData.records.push({
+        date: ticketDate.value, boss:'', paiddan:'', jiedai:'', peipei:'', type:'', shichang:'',
+        totalPrice:0, tuanchou:0, paichou:0, jiechou:0, daoShou:0, paid:false
+      });
+      saveData();
+      renderRecordsTable();
+    });
+    document.getElementById('clubMenuBtn').addEventListener('click', () => {
+      document.getElementById('clubMenu').classList.toggle('hidden');
+    });
+    document.getElementById('renameClubBtn').addEventListener('click', () => {
+      const newName = prompt('新团名:', currentClub);
+      if (newName && newName.trim() && newName !== currentClub) {
+        appData.clubs[newName.trim()] = appData.clubs[currentClub];
+        delete appData.clubs[currentClub];
+        saveData();
+        openClub(newName.trim());
+        renderClubList();
+      }
+    });
+    document.getElementById('deleteClubBtn').addEventListener('click', () => {
+      if (confirm('确定删除本团所有数据？不可恢复！')) {
+        delete appData.clubs[currentClub];
+        saveData();
+        backHome();
+      }
+    });
+    document.getElementById('exportClubCsvBtn').addEventListener('click', () => {
+      exportCSV(getClubData(currentClub).records, `${currentClub}_全部记录.csv`);
+    });
+    document.getElementById('importDbBtn').addEventListener('click', () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (data.clubs) {
+              appData = data;
+              saveData();
+              renderClubList();
+              alert('数据库导入成功！');
+            } else throw new Error('格式错误');
+          } catch (ex) { alert('无效的数据库文件'); }
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    });
+    document.getElementById('exportDbBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(appData)], {type: 'application/json'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'club_db_backup.json';
+      link.click();
+    });
+    tabLinks.forEach(link => {
+      link.addEventListener('click', (e) => switchTab(e.target.dataset.tab));
+    });
+    document.getElementById('refreshStatsBtn').addEventListener('click', refreshStats);
+    document.getElementById('refreshPayBtn').addEventListener('click', refreshPayment);
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      exportCSV(getClubData(currentClub).records, `${currentClub}_记录.csv`);
+    });
+    document.getElementById('shareImageBtn').addEventListener('click', () => {
+      alert('分享长图功能需部署到服务器后使用html2canvas库，或使用浏览器截图。');
+    });
+    document.getElementById('exportPersonCsvBtn').addEventListener('click', () => {
+      document.getElementById('personSelectArea').classList.toggle('hidden');
+    });
+    document.getElementById('doExportPerson').addEventListener('click', () => {
+      const name = document.getElementById('personSelect').value;
+      const clubData = getClubData(currentClub);
+      const personRecs = clubData.records.filter(r => r.peipei===name || r.jiedai===name || r.paiddan===name);
+      exportCSV(personRecs, `${name}_对账单.csv`);
+    });
+
+    // 初始化
+    loadData();
+    renderClubList();
+    if (Object.keys(appData.clubs).length > 0) {
+      // 可选自动打开第一个团，但根据需求先显示列表
+    }
+    // PWA 注册（简单示意，需部署后生效）
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      const swCode = `
+        self.addEventListener('install', e => self.skipWaiting());
+        self.addEventListener('activate', e => clients.claim());
+        self.addEventListener('fetch', e => {
+          e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+        });
+      `;
+      const blob = new Blob([swCode], {type: 'application/javascript'});
+      const swUrl = URL.createObjectURL(blob);
+      navigator.serviceWorker.register(swUrl).catch(() => {});
+    }
+  })();
+</script>
+</body>
+</html>
